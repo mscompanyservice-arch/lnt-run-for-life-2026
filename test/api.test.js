@@ -106,6 +106,9 @@ test('same person registering again is blocked; similar name warns; shared phone
     assert.equal(b.status, 409); assert.equal(b.data.error, 'ALREADY_REGISTERED');
     assert.deepEqual(b.data.references, [first.reference]);
   }
+  // 8-digit number without 020 is the same phone.
+  const short = await post('/registrations', H.individual('general', { contactName: 'Kitar Keo Kong Ta', dob: '1992-02-02', contactPhone: '99533450' }));
+  assert.equal(short.data.error, 'ALREADY_REGISTERED');
   // Same name + same date of birth on another phone → blocked; also across categories (one category per person).
   const other = await post('/registrations', H.individual('general', { contactName: 'kitar keo kong ta', dob: '1991-03-03', contactPhone: '020 1111 2222' }));
   assert.equal(other.data.error, 'ALREADY_REGISTERED');

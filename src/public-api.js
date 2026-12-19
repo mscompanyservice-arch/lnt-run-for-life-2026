@@ -111,13 +111,15 @@ module.exports = function publicApi({ pool, config }) {
       const cand = (await c.query(
         `SELECT r.reference, r.contact_phone_norm AS phone, p.full_name, p.dob::text AS dob
            FROM participants p JOIN registrations r ON r.id=p.registration_id
-          WHERE r.status='active' AND (r.contact_phone_norm=$1 OR p.dob::text = ANY($2::text[]))`,
+          WHERE r.status='active' AND (right(r.contact_phone_norm, 8)=right($1, 8) OR p.dob::text = ANY($2::text[]))`,
         [v.contactPhoneNorm, dobs])).rows;
+      // "55196360" and "020 5519 6360" are the same mobile: compare the last 8 digits.
+      const last8 = (x) => String(x || '').slice(-8);
       const hard = []; const soft = [];
       for (const m of v.members) {
         const k = personKey(m.fullName);
         for (const x of cand) {
-          const linked = x.phone === v.contactPhoneNorm || x.dob === m.dob;
+          const linked = last8(x.phone) === last8(v.contactPhoneNorm) || x.dob === m.dob;
           if (!linked) continue;
           const xk = personKey(x.full_name);
           if (k && xk === k) { hard.push({ name: m.fullName, reference: x.reference }); break; }
