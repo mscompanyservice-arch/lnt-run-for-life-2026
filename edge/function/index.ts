@@ -1,3 +1,3 @@
 // Supabase Edge Function "lnt" (deployed with verify_jwt = false; the app does its own authentication).
 import './ext-init.ts';
-import 'https://cdn.jsdelivr.net/gh/mscompanyservice-arch/lnt-run-for-life-2026@f054af70df2d823c4168c60262dc9faf0402a845/edge/dist/app.js';
+import 'https://cdn.jsdelivr.net/gh/mscompanyservice-arch/lnt-run-for-life-2026@f1990e9af3d4410628f562ecb0cf3f478d16cf2a/edge/dist/app.js';
