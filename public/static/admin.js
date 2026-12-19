@@ -154,11 +154,12 @@
         ${opt('distance', [['', 'ທຸກໄລຍະ'], ['10', '10 KM'], ['5', '5 KM']], p.distance || '')}
         ${opt('payment', [['', 'ທຸກສະຖານະຈ່າຍ'], ...Object.entries(PAY)], p.payment || '')}
         ${opt('status', [['', 'ທັງໝົດ'], ['active', 'ປົກກະຕິ'], ['cancelled', 'ຍົກເລີກ']], p.status || '')}
+        ${opt('dup', [['', 'ທຸກລາຍການ'], ['1', '⚠ ເບີໂທຊ້ຳ (ກວດການລົງທະບຽນຊ້ຳ)']], p.dup || '')}
         <button class="btn small" type="submit">ຄົ້ນຫາ</button></form>`}
       <div class="card table-scroll"><table class="list"><tr><th>ລະຫັດ</th><th>ລຸ້ນ</th><th>ຊື່ / ທີມ</th><th>ຜູ້ເຂົ້າຮ່ວມ (BIB)</th><th>ເບີໂທ</th><th>ຍອດ</th><th>ການຈ່າຍ</th><th>ວັນທີ</th></tr>
       ${data.rows.map((r) => `<tr class="row-link" data-id="${r.id}"><td><a href="#/reg/${r.id}">${esc(r.reference)}</a>${r.status === 'cancelled' ? ' <span class="badge b-cancelled">ຍົກເລີກ</span>' : ''}</td>
         <td>${CAT[r.category_code]}<br><span class="small muted">${r.distance_km} KM</span></td><td>${esc(r.team_name || r.contact_name)}</td>
-        <td class="small">${r.member_count} ຄົນ: ${esc(r.members)}</td><td>${esc(r.contact_phone)}</td><td>${lak(r.total_amount)}</td>
+        <td class="small">${r.member_count} ຄົນ: ${esc(r.members)}</td><td>${esc(r.contact_phone)}${r.shared_phone ? '<br><span class="badge b-awaiting_review" title="ມີການລົງທະບຽນອື່ນທີ່ໃຊ້ເບີນີ້ — ກວດວ່າຊ້ຳບໍ່">⚠ ເບີຊ້ຳ</span>' : ''}</td><td>${lak(r.total_amount)}</td>
         <td>${payBadge(r.payment_status)}</td><td class="small">${laoDateTime(r.created_at)}</td></tr>`).join('') || '<tr><td colspan="8" class="center muted">ບໍ່ພົບຂໍ້ມູນ</td></tr>'}
       </table></div>
       <div class="btn-row">${data.page > 1 ? '<button class="btn small secondary" data-page="-1">← ກ່ອນໜ້າ</button>' : ''}${data.page * 50 < data.total ? '<button class="btn small secondary" data-page="1">ຕໍ່ໄປ →</button>' : ''}</div>`;

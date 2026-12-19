@@ -296,8 +296,18 @@
       if (d.error === 'POSSIBLE_DUPLICATE') {
         document.getElementById('dupBox').innerHTML = `<div class="alert warn"><h3>ອາດເປັນການລົງທະບຽນຊ້ຳ</h3><p>${esc(e.message)}</p>
           ${d.names && d.names.length ? `<p>ຊື່: <b>${d.names.map(esc).join(', ')}</b></p>` : ''}
-          <p class="small">ຖ້າທ່ານເຄີຍລົງທະບຽນແລ້ວ ກະລຸນາໃຊ້ລິ້ງສ່ວນຕົວເກົ່າ ແທນການລົງທະບຽນໃໝ່.</p>
-          <button type="button" class="btn" id="ackDup">ຢືນຢັນສົ່ງຕໍ່ (ບໍ່ແມ່ນການລົງທະບຽນຊ້ຳ)</button></div>`;
+          <p class="small">ຖ້າທ່ານເຄີຍລົງທະບຽນແລ້ວ ຢ່າລົງທະບຽນໃໝ່ — ໃຊ້ລິ້ງສ່ວນຕົວເກົ່າ ຫຼື ແຈ້ງຜູ້ຈັດງານທາງ WhatsApp ເພື່ອຂໍລິ້ງໃໝ່.</p>
+          <button type="button" class="btn" id="ackDup">ຢືນຢັນສົ່ງຕໍ່ (ເປັນຄົນລະຄົນ)</button></div>`;
+        document.getElementById('dupBox').scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      if (d.error === 'ALREADY_REGISTERED') {
+        try { sessionStorage.removeItem(SUBMIT); } catch (_) { /* ignore */ }
+        document.getElementById('dupBox').innerHTML = `<div class="alert err"><h3>ທ່ານລົງທະບຽນແລ້ວ</h3><p>${esc(e.message)}</p>
+          ${d.names && d.names.length ? `<p>ຊື່: <b>${d.names.map(esc).join(', ')}</b></p>` : ''}
+          ${d.references && d.references.length ? `<p>ລະຫັດລົງທະບຽນ: <b>${d.references.map(esc).join(', ')}</b></p>` : ''}
+          <p class="small">ຖ້າຂໍ້ມູນໃນການລົງທະບຽນເກົ່າຜິດ (ຊື່, ເສື້ອ, ລຸ້ນ) ຜູ້ຈັດງານແກ້ໄຂໃຫ້ໄດ້ — ບໍ່ຕ້ອງລົງທະບຽນໃໝ່.</p></div>`;
+        const sb2 = document.getElementById('submitBtn'); if (sb2) sb2.disabled = true;
         document.getElementById('dupBox').scrollIntoView({ behavior: 'smooth' });
         return;
       }

@@ -65,3 +65,16 @@ test('access codes are deterministic per key, distinct across keys', () => {
   assert.notEqual(a, accessCodeFor('s'.repeat(40), 'key-2-aaaaaaaaaaaa'));
   assert.equal(hashAccessCode(a), hashAccessCode(a.toLowerCase().replace(/-/g, ' ')));
 });
+
+test('personKey ignores titles, case, spaces and punctuation', () => {
+  const { personKey, similarKeys } = require('../src/domain');
+  assert.equal(personKey('ທ້າວ ແສງເດືອນ ອານຸວົງ'), personKey('ແສງເດືອນ  ອານຸວົງ'));
+  assert.equal(personKey('ນາງ ສຸພາວັນ ເຈັ່ນນາລັດ'), personKey('ສຸພາວັນ ເຈັ່ນນາລັດ'));
+  assert.equal(personKey('ທ ເກົາຟຸ'), personKey('ທ. ເກົາຟຸ'));
+  assert.equal(personKey('BOUAPHAN KOUAVONG MR'), personKey('Mr Bouaphan Kouavong'));
+  assert.equal(personKey('KiTar keo kong Ta'), 'kitarkeokongta');
+  assert.ok(similarKeys(personKey('kitar keokingta'), personKey('kitar keo kong ta')));
+  assert.ok(similarKeys(personKey('Ajer khammanysove'), personKey('Ajer KHAMMANYSONE')));
+  assert.ok(!similarKeys(personKey('THANAKONE THONGBAY'), personKey('VANKHAM VILAIPHONE')));
+  assert.ok(!similarKeys('abc', 'abd'));
+});

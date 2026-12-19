@@ -1,7 +1,7 @@
 'use strict';
 const express = require('express');
 const crypto = require('crypto');
-const { AppError, validateRegistration, normName, AGE_GROUPS } = require('./domain');
+const { AppError, validateRegistration, personKey, similarKeys, AGE_GROUPS } = require('./domain');
 const sec = require('./security');
 const sh = require('./shared');
 const { tx } = require('./db');
@@ -103,20 +103,36 @@ module.exports = function publicApi({ pool, config }) {
         throw new AppError(409, 'CAPACITY', `ບ່ອນວ່າງເຫຼືອ ${state.remaining} ຄົນ ບໍ່ພຽງພໍສຳລັບ ${v.members.length} ຄົນ`);
       }
 
-      if (body.acknowledgeDuplicate !== true) {
-        const names = v.members.map((m) => normName(m.fullName));
-        const dobs = v.members.map((m) => m.dob);
-        const dup = await c.query(
-          `SELECT DISTINCT lower(regexp_replace(p.full_name,'\\s+',' ','g')) AS n, p.dob::text AS d
-             FROM participants p JOIN registrations r ON r.id=p.registration_id
-            WHERE r.status='active' AND (lower(regexp_replace(p.full_name,'\\s+',' ','g')), p.dob::text) IN
-                  (SELECT * FROM unnest($1::text[], $2::text[]))`, [names, dobs]);
-        if (dup.rowCount) {
-          const hits = new Set(dup.rows.map((x) => `${x.n}|${x.d}`));
-          const who = v.members.filter((m) => hits.has(`${normName(m.fullName)}|${m.dob}`)).map((m) => m.fullName);
-          throw new AppError(409, 'POSSIBLE_DUPLICATE',
-            'ອາດມີການລົງທະບຽນຊ້ຳ: ມີຜູ້ລົງທະບຽນທີ່ມີຊື່ ແລະ ວັນເກີດດຽວກັນແລ້ວ. ຖ້າແນ່ໃຈວ່າບໍ່ແມ່ນການລົງທະບຽນຊ້ຳ ກົດ “ຢືນຢັນສົ່ງຕໍ່”', { names: who });
+      // Duplicate check against active registrations (one category per person).
+      //  - Same person (same name ignoring titles/spaces/case) + same phone or same date of birth → blocked.
+      //    These are people registering again because they lost their link; staff can re-issue it.
+      //  - Very similar name + same phone or same date of birth → warning the user can confirm (twins, shared phones).
+      const dobs = v.members.map((m) => m.dob);
+      const cand = (await c.query(
+        `SELECT r.reference, r.contact_phone_norm AS phone, p.full_name, p.dob::text AS dob
+           FROM participants p JOIN registrations r ON r.id=p.registration_id
+          WHERE r.status='active' AND (r.contact_phone_norm=$1 OR p.dob::text = ANY($2::text[]))`,
+        [v.contactPhoneNorm, dobs])).rows;
+      const hard = []; const soft = [];
+      for (const m of v.members) {
+        const k = personKey(m.fullName);
+        for (const x of cand) {
+          const linked = x.phone === v.contactPhoneNorm || x.dob === m.dob;
+          if (!linked) continue;
+          const xk = personKey(x.full_name);
+          if (k && xk === k) { hard.push({ name: m.fullName, reference: x.reference }); break; }
+          if (x.dob === m.dob && similarKeys(k, xk)) soft.push(m.fullName);
         }
+      }
+      if (hard.length) {
+        const refs = [...new Set(hard.map((h) => h.reference))];
+        throw new AppError(409, 'ALREADY_REGISTERED',
+          `ຊື່ນີ້ໄດ້ລົງທະບຽນແລ້ວ (ລະຫັດ ${refs.join(', ')}). ບໍ່ຕ້ອງລົງທະບຽນໃໝ່ ແລະ ບໍ່ຕ້ອງຈ່າຍຊ້ຳ. ຖ້າເສຍລິ້ງສ່ວນຕົວ ຫຼື ຕ້ອງການສົ່ງຫຼັກຖານການຈ່າຍ ກະລຸນາແຈ້ງຜູ້ຈັດງານທາງ WhatsApp ພ້ອມລະຫັດນີ້ ເພື່ອຂໍລິ້ງໃໝ່`,
+          { names: [...new Set(hard.map((h) => h.name))], references: refs });
+      }
+      if (soft.length && body.acknowledgeDuplicate !== true) {
+        throw new AppError(409, 'POSSIBLE_DUPLICATE',
+          'ອາດມີການລົງທະບຽນຊ້ຳ: ມີຜູ້ລົງທະບຽນທີ່ມີຊື່ຄ້າຍກັນ ແລະ ວັນເກີດດຽວກັນແລ້ວ. ຖ້າແນ່ໃຈວ່າເປັນຄົນລະຄົນ ກົດ “ຢືນຢັນສົ່ງຕໍ່”', { names: [...new Set(soft)] });
       }
 
       const accessCode = sec.accessCodeFor(config.appSecret, key);

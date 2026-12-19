@@ -195,12 +195,17 @@ module.exports = function adminApi({ pool, config }) {
     if (req.query.payment) add('r.payment_status=?', String(req.query.payment));
     if (req.query.status) add('r.status=?', String(req.query.status));
     if (req.query.distance) add('r.distance_km=?', Number(req.query.distance) || 0);
+    if (req.query.dup === '1') {
+      where.push(`r.status='active' AND EXISTS (SELECT 1 FROM registrations r2 WHERE r2.id<>r.id AND r2.status='active' AND r2.contact_phone_norm=r.contact_phone_norm)`);
+    }
     if (req.query.gender) add('EXISTS (SELECT 1 FROM participants p WHERE p.registration_id=r.id AND p.gender=?)', String(req.query.gender));
     const page = Math.max(1, Math.min(1000, Number(req.query.page) || 1));
     const sql = `
       SELECT r.id, r.reference, r.reg_type, r.category_code, r.distance_km, r.team_name, r.contact_name, r.contact_phone,
              r.member_count, r.total_amount, r.payment_status, r.status, r.created_at,
              (SELECT string_agg(p.full_name || coalesce(' #' || p.bib, ''), ', ' ORDER BY p.position) FROM participants p WHERE p.registration_id=r.id) AS members,
+             (r.status='active' AND EXISTS (SELECT 1 FROM registrations r2 WHERE r2.id<>r.id AND r2.status='active'
+                AND r2.contact_phone_norm=r.contact_phone_norm)) AS shared_phone,
              count(*) OVER()::int AS total_rows
         FROM registrations r ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
        ORDER BY r.created_at DESC LIMIT 50 OFFSET ${(page - 1) * 50}`;

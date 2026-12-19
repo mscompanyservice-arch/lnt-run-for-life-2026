@@ -31,9 +31,10 @@ async function setup() {
 
 let seq = 0;
 const key = () => `testkey-${Date.now()}-${++seq}-${Math.random().toString(36).slice(2)}`;
-const member = (o = {}) => ({ fullName: `Runner ${++seq}`, gender: 'male', dob: '1990-05-01', shirtSize: 'M', ...o });
+const word = () => Array.from({ length: 8 }, () => 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]).join('');
+const member = (o = {}) => ({ fullName: `Runner ${word()}`, gender: 'male', dob: '1990-05-01', shirtSize: 'M', ...o });
 function individual(category, o = {}) {
-  const name = o.contactName || `Person ${++seq}`;
+  const name = o.contactName || `Person ${word()}`;
   return {
     idempotencyKey: key(), category, contactName: name, contactPhone: '020 5555 1234',
     emergencyName: 'Emergency Contact', emergencyPhone: '020 7777 8888', consent: true,

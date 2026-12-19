@@ -98,14 +98,30 @@ test('idempotency: retries and parallel double-clicks create one registration', 
   assert.equal(conflict.status, 409); assert.equal(conflict.data.error, 'IDEMPOTENCY_CONFLICT');
 });
 
-test('possible duplicate warns but can be confirmed; shared family phone is not blocked', async () => {
-  const first = H.individual('general', { contactName: 'Somchai Dup', dob: '1991-03-03' });
-  await register(first);
-  const again = H.individual('general', { contactName: 'somchai  dup', dob: '1991-03-03' });
-  const w = await post('/registrations', again);
+test('same person registering again is blocked; similar name warns; shared phones are fine', async () => {
+  const first = await register(H.individual('general', { contactName: 'ທ້າວ KiTar keo kong Ta', dob: '1991-03-03', contactPhone: '020 9953 3450' }));
+  // Same name (different case/spaces/title) + same phone → blocked, even with the "confirm" flag.
+  for (const o of [{ contactName: 'kitar keokongta' }, { contactName: 'Kitar Keo-Kong-Ta', acknowledgeDuplicate: true }]) {
+    const b = await post('/registrations', H.individual('general', { dob: '1991-03-03', contactPhone: '02099533450', ...o }));
+    assert.equal(b.status, 409); assert.equal(b.data.error, 'ALREADY_REGISTERED');
+    assert.deepEqual(b.data.references, [first.reference]);
+  }
+  // Same name + same date of birth on another phone → blocked; also across categories (one category per person).
+  const other = await post('/registrations', H.individual('general', { contactName: 'kitar keo kong ta', dob: '1991-03-03', contactPhone: '020 1111 2222' }));
+  assert.equal(other.data.error, 'ALREADY_REGISTERED');
+  const fam = H.family(3); fam.members[1].fullName = 'KITAR KEO KONG TA'; fam.members[1].dob = '1991-03-03';
+  assert.equal((await post('/registrations', fam)).data.error, 'ALREADY_REGISTERED');
+  // One letter different + same birthday → warning that can be confirmed (twins, typos).
+  const sim = H.individual('general', { contactName: 'Kitar Keo King Ta', dob: '1991-03-03', contactPhone: '020 3333 4444' });
+  const w = await post('/registrations', sim);
   assert.equal(w.status, 409); assert.equal(w.data.error, 'POSSIBLE_DUPLICATE');
-  const ok = await post('/registrations', { ...again, acknowledgeDuplicate: true });
-  assert.equal(ok.status, 201);
+  assert.equal((await post('/registrations', { ...sim, acknowledgeDuplicate: true })).status, 201);
+  // Same name, different phone and different birthday → a different person, no warning.
+  assert.ok(await register(H.individual('general', { contactName: 'Kitar Keo Kong Ta', dob: '1980-01-01', contactPhone: '020 4444 5555' })));
+  // Once the old one is cancelled, the person may register again.
+  await pool.query("UPDATE registrations SET status='cancelled', cancelled_at=now() WHERE reference=$1", [first.reference]);
+  // (the similar-name entry above still exists, so it is confirmed past the warning)
+  assert.ok(await register(H.individual('general', { contactName: 'kitar keo kong ta', dob: '1991-03-03', contactPhone: '020 9953 3450', acknowledgeDuplicate: true })));
   // Two families sharing one contact number: no warning.
   await register(H.family(3, { contactPhone: '020 9999 0000' }));
   await register(H.family(3, { contactPhone: '020 9999 0000' }));

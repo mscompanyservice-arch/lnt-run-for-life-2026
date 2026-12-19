@@ -93,6 +93,45 @@ function normName(s) {
   return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
+// Titles people add or leave out when they register again ("ທ້າວ", "ນາງ", "ທ.", "Mr" ...).
+const TITLE_RE = /^(?:ທ່ານນາງ|ທ່ານ|ທ້າວ|ນາງສາວ|ນາງ|ທ\.|ນ\.|ທ(?=\s)|ນ(?=\s)|mrs\.?|mr\.?|ms\.?|miss|dr\.?)\s*/u;
+/**
+ * Person key for duplicate detection: lower case, titles removed, spaces and punctuation removed.
+ * "ທ້າວ KiTar Keo Kong-Ta" and "kitar keokongta" give the same key.
+ */
+function personKey(s) {
+  let t = String(s || '').normalize('NFC').toLowerCase().trim();
+  for (let i = 0; i < 3; i++) { const n = t.replace(TITLE_RE, ''); if (n === t) break; t = n; }
+  t = t.replace(/(^|\s)(?:mrs|mr|ms|miss)\.?(?=\s|$)/g, ' ');
+  return t.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+}
+
+/** Levenshtein distance, stopping early once it exceeds max. */
+function editDistance(a, b, max = 3) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (cur[j] < best) best = cur[j];
+    }
+    if (best > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** Same person written a little differently (one or two letters off). */
+function similarKeys(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const len = Math.min(a.length, b.length);
+  if (len < 5) return false;
+  return editDistance(a, b, 2) <= (len >= 10 ? 2 : 1);
+}
+
 /**
  * Validate a registration request against current categories/settings.
  * Returns a normalized object. Throws AppError with Lao field messages.
@@ -206,5 +245,5 @@ const REF_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
 module.exports = {
   AppError, bad, GENDERS, CATEGORY_CODES, CATEGORY_DISTANCE, PAYMENT_STATUSES, AGE_GROUPS, ageGroup,
-  computeFee, parseDate, ageOn, normalizePhone, cleanText, normName, validateRegistration, REF_ALPHABET,
+  computeFee, parseDate, ageOn, normalizePhone, cleanText, normName, personKey, editDistance, similarKeys, validateRegistration, REF_ALPHABET,
 };
